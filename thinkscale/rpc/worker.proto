@@ -1,0 +1,90 @@
+syntax = "proto3";
+
+package thinkscale.worker;
+option go_package = "thinkscale/thinkscale/rpc;workerpb";
+
+service WorkerProtocol {
+  rpc ClaimWork(ClaimRequest) returns (ClaimResponse);
+  rpc Heartbeat(Lease) returns (Acknowledgment);
+  rpc BeginInference(Lease) returns (DispatchGrant);
+  rpc CompleteWork(Completion) returns (Acknowledgment);
+  rpc ReportUsage(UsageReceipt) returns (Acknowledgment);
+}
+
+message Acknowledgment {}
+
+message ClaimRequest {
+  string worker_id = 1;
+  string workload = 2;
+  string model = 3;
+  string backend = 4;
+}
+
+message Lease {
+  int64 job_id = 1;
+  int64 generation = 2;
+  string worker_id = 3;
+}
+
+message ClaimResponse {
+  Work work = 1;
+}
+
+message Work {
+  Lease lease = 1;
+  string batch_id = 2;
+  string task_id = 3;
+  string attempt_id = 4;
+  uint32 attempt_number = 5;
+  bytes task_json = 6;
+  uint32 generation_limit = 7;
+  oneof phase {
+    Prepare prepare = 8;
+    Inference inference = 9;
+    Verify verify = 10;
+  }
+}
+
+message Prepare {
+  string previous_outcome = 1;
+  string feedback = 2;
+}
+
+message Inference {}
+
+message Verify {
+  string candidate = 1;
+}
+
+message PreparedRequest {
+  string model = 1;
+  repeated uint32 token_ids = 2;
+  uint32 generation_limit = 3;
+  uint32 seed = 4;
+}
+
+message DispatchGrant {
+  bool granted = 1;
+  PreparedRequest request = 2;
+}
+
+message Verification {
+  string outcome = 1;
+  string feedback = 2;
+}
+
+message Completion {
+  Lease lease = 1;
+  oneof result {
+    PreparedRequest prepared = 2;
+    string candidate = 3;
+    Verification verification = 4;
+  }
+}
+
+message UsageReceipt {
+  Lease dispatch_lease = 1;
+  uint32 input_tokens = 2;
+  uint32 generated_tokens = 3;
+  bool backend_contract_violation = 4;
+}

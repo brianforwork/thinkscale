@@ -1,0 +1,172 @@
+{
+  "bundle_sha256": "98cd0a2f533f813ffdbe3509b96da0728bd56ed68258d68486f0a3ac2fe3e859",
+  "dataset": {
+    "repo": "HuggingFaceH4/MATH-500",
+    "revision": "6e4ed1a2a79af7d8630a6b768ec859cb5af4d3be"
+  },
+  "generation_limit": 768,
+  "heldout_batches": [
+    {
+      "id": "heldout-1",
+      "problem_ids": [
+        "test/intermediate_algebra/128.json",
+        "test/algebra/2277.json",
+        "test/number_theory/203.json",
+        "test/precalculus/681.json",
+        "test/counting_and_probability/10.json",
+        "test/prealgebra/1227.json",
+        "test/prealgebra/1784.json",
+        "test/prealgebra/2066.json",
+        "test/prealgebra/153.json",
+        "test/geometry/561.json",
+        "test/geometry/1108.json",
+        "test/counting_and_probability/761.json",
+        "test/counting_and_probability/23957.json",
+        "test/number_theory/1065.json",
+        "test/intermediate_algebra/101.json",
+        "test/algebra/529.json",
+        "test/precalculus/742.json",
+        "test/algebra/2735.json",
+        "test/geometry/221.json",
+        "test/algebra/1214.json",
+        "test/intermediate_algebra/582.json",
+        "test/precalculus/989.json",
+        "test/number_theory/342.json",
+        "test/intermediate_algebra/690.json"
+      ],
+      "split": "heldout",
+      "trace_sha256": "9260e3af237ed43cc7d13351cef2329dbc62304fbe3271bd0537fcf4096a66a9"
+    },
+    {
+      "id": "heldout-2",
+      "problem_ids": [
+        "test/number_theory/46.json",
+        "test/intermediate_algebra/1837.json",
+        "test/prealgebra/1297.json",
+        "test/precalculus/441.json",
+        "test/counting_and_probability/666.json",
+        "test/counting_and_probability/913.json",
+        "test/precalculus/1313.json",
+        "test/intermediate_algebra/134.json",
+        "test/prealgebra/1747.json",
+        "test/geometry/965.json",
+        "test/prealgebra/1743.json",
+        "test/prealgebra/1356.json",
+        "test/algebra/2789.json",
+        "test/number_theory/427.json",
+        "test/number_theory/1287.json",
+        "test/intermediate_algebra/102.json",
+        "test/geometry/347.json",
+        "test/algebra/2251.json",
+        "test/number_theory/183.json",
+        "test/precalculus/625.json",
+        "test/geometry/254.json",
+        "test/algebra/101.json",
+        "test/counting_and_probability/339.json",
+        "test/algebra/291.json"
+      ],
+      "split": "heldout",
+      "trace_sha256": "a77cffc68d8225582128424f2acf0e8086300560b6f6d6d1529791014c5d252b"
+    },
+    {
+      "id": "heldout-3",
+      "problem_ids": [
+        "test/algebra/2102.json",
+        "test/algebra/524.json",
+        "test/counting_and_probability/238.json",
+        "test/number_theory/598.json",
+        "test/algebra/1937.json",
+        "test/prealgebra/1908.json",
+        "test/prealgebra/1272.json",
+        "test/intermediate_algebra/431.json",
+        "test/geometry/817.json",
+        "test/precalculus/826.json",
+        "test/precalculus/695.json",
+        "test/counting_and_probability/737.json",
+        "test/intermediate_algebra/1408.json",
+        "test/prealgebra/846.json",
+        "test/counting_and_probability/430.json",
+        "test/intermediate_algebra/446.json",
+        "test/intermediate_algebra/121.json",
+        "test/number_theory/634.json",
+        "test/number_theory/1055.json",
+        "test/geometry/106.json",
+        "test/geometry/353.json",
+        "test/precalculus/145.json",
+        "test/algebra/2176.json",
+        "test/number_theory/627.json"
+      ],
+      "split": "heldout",
+      "trace_sha256": "25a5f33769b8bce9a559c13cfdf7efda5797c78d19260f9655b26fd188cfa4d8"
+    },
+    {
+      "id": "heldout-4",
+      "problem_ids": [
+        "test/intermediate_algebra/362.json",
+        "test/precalculus/1289.json",
+        "test/geometry/615.json",
+        "test/precalculus/1105.json",
+        "test/algebra/2592.json",
+        "test/number_theory/691.json",
+        "test/algebra/2036.json",
+        "test/number_theory/459.json",
+        "test/intermediate_algebra/1462.json",
+        "test/precalculus/1291.json",
+        "test/counting_and_probability/377.json",
+        "test/intermediate_algebra/1000.json",
+        "test/counting_and_probability/116.json",
+        "test/intermediate_algebra/752.json",
+        "test/prealgebra/1113.json",
+        "test/algebra/2743.json",
+        "test/counting_and_probability/765.json",
+        "test/counting_and_probability/525.json",
+        "test/geometry/538.json",
+        "test/prealgebra/1834.json",
+        "test/algebra/2517.json",
+        "test/number_theory/255.json",
+        "test/geometry/627.json",
+        "test/prealgebra/805.json"
+      ],
+      "split": "heldout",
+      "trace_sha256": "a98471b1f478cad2c27bbe3e51ac8ac7275ba4012b39455324f355237b64d374"
+    }
+  ],
+  "live": {
+    "inference_slots": 1,
+    "policy_order": [
+      "learned",
+      "heuristic",
+      "round_robin",
+      "cheapest_first"
+    ],
+    "problem_ids": [
+      "test/intermediate_algebra/128.json",
+      "test/algebra/2277.json",
+      "test/number_theory/46.json",
+      "test/intermediate_algebra/1837.json",
+      "test/algebra/2102.json",
+      "test/algebra/524.json",
+      "test/intermediate_algebra/362.json",
+      "test/precalculus/1289.json"
+    ],
+    "selection": "first two IDs in each Phase 2 batch's frozen order",
+    "token_cap": 4366
+  },
+  "max_attempts": 4,
+  "model": "mlx-community/Qwen2.5-Math-1.5B-Instruct-4bit@ab004e134e47042c3db99d1721371626b520ac73",
+  "plan_sha256": "06f73244e59f603a62d84188dd4873b7161645b641020ed3371aa324a548ae19",
+  "policies": [
+    "round_robin",
+    "cheapest_first",
+    "heuristic",
+    "learned"
+  ],
+  "primary_cap": 13099,
+  "promotion_rule": "One adaptive policy must gain solves over both baselines at the primary and at least one other cap. Both primary-cap paired 95% bootstrap intervals must lie above zero. The live comparison must show no fewer solves than either baseline.",
+  "schema_version": 1,
+  "token_caps": [
+    9824,
+    13099,
+    19648
+  ]
+}

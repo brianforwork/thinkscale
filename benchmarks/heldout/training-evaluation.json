@@ -1,0 +1,24 @@
+{
+  "development_problems": 144,
+  "metrics": {
+    "attempt_aware": {
+      "attempts": 250,
+      "brier": 0.18096208693437568,
+      "generated_token_mae": 145.17156313723194,
+      "passes": 118
+    },
+    "heuristic": {
+      "attempts": 250,
+      "brier": 0.17761131385675483,
+      "generated_token_mae": 128.03822161517238,
+      "passes": 118
+    },
+    "learned": {
+      "attempts": 250,
+      "brier": 0.17128279776381494,
+      "generated_token_mae": 127.13338558467754,
+      "passes": 118
+    }
+  },
+  "validation": "leave-one-development-batch-out"
+}

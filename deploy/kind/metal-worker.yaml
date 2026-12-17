@@ -1,0 +1,33 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mlx-worker
+  namespace: thinkscale
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mlx-worker
+  template:
+    metadata:
+      labels:
+        app: mlx-worker
+    spec:
+      containers:
+        - name: worker
+          image: thinkscale-worker:phase8
+          imagePullPolicy: Never
+          args: ["python", "-m", "thinkscale.worker", "--address", "coordinator:50051",
+                 "--worker-id", "$(POD_NAME)"]
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: THINKSCALE_BACKEND_URL
+              value: "http://host.docker.internal:8091"
+            - name: THINKSCALE_BACKEND_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: mlx-backend
+                  key: token

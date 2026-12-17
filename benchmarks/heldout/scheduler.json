@@ -1,0 +1,122 @@
+{
+  "cheapest_first": {
+    "by_attempt": {
+      "1": {
+        "generated_tokens": 11203,
+        "observations": 24
+      },
+      "2": {
+        "generated_tokens": 3934,
+        "observations": 6
+      },
+      "3": {
+        "generated_tokens": 3072,
+        "observations": 4
+      }
+    },
+    "calibration_trace_sha256": "a2fbbcea54a4745bd169398a79a8db2dab8f8163132ab1ca42ecc6a0a6ed922a",
+    "pooled": {
+      "generated_tokens": 18209,
+      "observations": 34
+    }
+  },
+  "cost": {
+    "intercept": 477.6950946216613,
+    "weights": [
+      30.279331018342436,
+      116.63889620414093,
+      16.539103930302108,
+      214.75092460463077
+    ]
+  },
+  "features": [
+    "attempt_fraction",
+    "prompt_to_generation_limit",
+    "previous_incorrect",
+    "previous_unparseable"
+  ],
+  "generation_limit": 768,
+  "max_attempts": 4,
+  "model": "mlx-community/Qwen2.5-Math-1.5B-Instruct-4bit@ab004e134e47042c3db99d1721371626b520ac73",
+  "prior": {
+    "1": {
+      "generated_tokens": 487.2528859060402,
+      "pass_probability": 0.6936987322893363
+    },
+    "1:incorrect": {
+      "generated_tokens": 487.2528859060402,
+      "pass_probability": 0.6936987322893363
+    },
+    "1:no_prior_attempt": {
+      "generated_tokens": 484.4917075807396,
+      "pass_probability": 0.7011308299425952
+    },
+    "1:unparseable": {
+      "generated_tokens": 487.2528859060402,
+      "pass_probability": 0.6936987322893363
+    },
+    "2": {
+      "generated_tokens": 672.3058333333333,
+      "pass_probability": 0.25752314814814814
+    },
+    "2:incorrect": {
+      "generated_tokens": 576.7264583333333,
+      "pass_probability": 0.364380787037037
+    },
+    "2:no_prior_attempt": {
+      "generated_tokens": 672.3058333333333,
+      "pass_probability": 0.25752314814814814
+    },
+    "2:unparseable": {
+      "generated_tokens": 745.8039141414141,
+      "pass_probability": 0.16023078002244667
+    },
+    "3": {
+      "generated_tokens": 670.1494736842105,
+      "pass_probability": 0.14108187134502922
+    },
+    "3:incorrect": {
+      "generated_tokens": 588.0622807017544,
+      "pass_probability": 0.1421174463937622
+    },
+    "3:no_prior_attempt": {
+      "generated_tokens": 670.1494736842105,
+      "pass_probability": 0.14108187134502922
+    },
+    "3:unparseable": {
+      "generated_tokens": 718.1531409168082,
+      "pass_probability": 0.08727126957177891
+    },
+    "4": {
+      "generated_tokens": 669.648,
+      "pass_probability": 0.18174603174603174
+    },
+    "4:incorrect": {
+      "generated_tokens": 579.0953846153845,
+      "pass_probability": 0.30067155067155066
+    },
+    "4:no_prior_attempt": {
+      "generated_tokens": 669.648,
+      "pass_probability": 0.18174603174603174
+    },
+    "4:unparseable": {
+      "generated_tokens": 731.7866666666667,
+      "pass_probability": 0.07069370958259846
+    },
+    "pooled": {
+      "generated_tokens": 569.536,
+      "pass_probability": 0.4722222222222222
+    }
+  },
+  "schema_version": 1,
+  "success": {
+    "intercept": 0.998342878944854,
+    "weights": [
+      -1.2243112319545184,
+      -1.98454685006478,
+      -0.5597027374139862,
+      -1.9173419454651637
+    ]
+  },
+  "workload": "math"
+}

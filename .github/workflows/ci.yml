@@ -1,0 +1,85 @@
+name: CI
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: thinkscale
+          POSTGRES_PASSWORD: thinkscale-ci
+          POSTGRES_DB: thinkscale
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U thinkscale -d thinkscale"
+          --health-interval 2s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgres://thinkscale:thinkscale-ci@127.0.0.1:5432/thinkscale?sslmode=disable
+      THINKSCALE_TEST_DATABASE_URL: postgres://thinkscale:thinkscale-ci@127.0.0.1:5432/thinkscale?sslmode=disable
+      THINKSCALE_TEST_KAFKA_BROKERS: 127.0.0.1:19092
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            deploy/worker-requirements.txt
+            phase6/requirements.txt
+      - name: Install Python dependencies
+        run: python -m pip install -r deploy/worker-requirements.txt -r phase6/requirements.txt
+      - name: Start Kafka
+        run: |
+          docker compose -p thinkscale-ci -f deploy/phase9/kafka.yaml up -d
+          timeout 60 bash -c 'until docker compose -p thinkscale-ci -f deploy/phase9/kafka.yaml exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server 127.0.0.1:19092 --list; do sleep 2; done'
+      - name: Check Go formatting and vet
+        run: |
+          unformatted=$(git ls-files '*.go' | xargs gofmt -l)
+          if [[ -n "$unformatted" ]]; then printf '%s\n' "$unformatted"; exit 1; fi
+          go vet ./...
+      - name: Run Go fault tests and Python tests
+        run: |
+          mkdir -p runs/ci
+          go test -race -count=1 -v ./... 2>&1 | tee runs/ci/go.log
+          python -m unittest discover -s tests -v 2>&1 | tee runs/ci/python.log
+      - name: Run portable demo and verify held-out replay
+        run: |
+          mkdir -p .go-cache/bin
+          go build -o .go-cache/bin/thinkscale-coordinator ./cmd/coordinator
+          go build -o .go-cache/bin/thinkscale-eventstream ./cmd/eventstream
+          python -m demo.run --output runs/ci/demo 2>&1 | tee runs/ci/demo.log
+      - name: Collect verification logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: verification
+          path: runs/ci/
+          if-no-files-found: ignore
+
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build Linux images
+        run: |
+          docker build -f deploy/coordinator.Dockerfile -t thinkscale-coordinator:ci .
+          docker build -f deploy/worker.Dockerfile -t thinkscale-worker:ci .
