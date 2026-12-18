@@ -9,6 +9,8 @@ thinkscale runs independently verifiable tasks against one token cap per batch. 
 3. In one transaction, the coordinator locks the batch, reserves `input tokens + maximum generated tokens`, and records the job and audit event. A worker needs a persisted, fenced dispatch grant to start generation.
 4. Confirmed usage reconciles the reservation. A candidate can be stored before verification so a replacement worker can verify it without regenerating it.
 
+Claiming work locks the selected job row and records its lease. Workers can claim other jobs while a reservation or settlement holds the batch row. Lease consumers acquire the batch lock before the job lock and check the lease generation while both are held. The batch lock serializes token changes across coordinators.
+
 The ledger maintains `available + reserved + confirmed + conservative = cap`, with nonnegative balances. Admission cannot spend a token held in any of the latter three buckets. Subject to a trusted worker, exact input tokenization, and a backend that honors the generation bound, this also bounds actual inference tokens across concurrent workers and process crashes. The ledger quarantines a batch on a backend accounting fault or overrun. A backend that ignores the grant limit can already have consumed extra tokens before detection.
 
 ## Recovery

@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/grpc"
@@ -22,6 +24,79 @@ const (
 	workerWorkload = "math"
 	workerLimit    = 8
 )
+
+func TestConcurrentClaimsWhileBatchLocked(t *testing.T) {
+	database, _, _ := testDatabase(t)
+	first, second := startCoordinator(t, database), startCoordinator(t, database)
+	clients := []workerpb.WorkerProtocolClient{connectWorker(t, first), connectWorker(t, second)}
+	const workers = 8
+	const cap = 11
+	tasks := make([]string, workers)
+	for i := range tasks {
+		tasks[i] = fmt.Sprintf("task-%d", i)
+	}
+	createWorkerBatch(t, first, cap, 1, tasks...)
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	locker, err := pgx.Connect(ctx, database)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer locker.Close(context.Background())
+	tx, err := locker.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(context.Background())
+	if _, err := tx.Exec(ctx, "SELECT id FROM batches WHERE id = 'worker-batch' FOR UPDATE"); err != nil {
+		t.Fatal(err)
+	}
+	type result struct {
+		work *workerpb.Work
+		err  error
+	}
+	start := make(chan struct{})
+	results := make(chan result, workers)
+	for i := range workers {
+		go func() {
+			<-start
+			reply, err := clients[i%len(clients)].ClaimWork(ctx, &workerpb.ClaimRequest{
+				WorkerId: fmt.Sprintf("worker-%d", i), Workload: workerWorkload, Model: workerModel,
+			})
+			results <- result{reply.GetWork(), err}
+		}()
+	}
+	close(start)
+	claimed := make(map[int64]*workerpb.Work)
+	for range workers {
+		result := <-results
+		if result.err != nil {
+			t.Fatal(result.err)
+		}
+		if work := result.work; work != nil {
+			if work.GetPrepare() == nil || claimed[work.GetLease().GetJobId()] != nil {
+				t.Fatalf("unexpected or duplicate claim: %v", work)
+			}
+			claimed[work.GetLease().GetJobId()] = work
+		}
+	}
+	if len(claimed) != workers {
+		t.Fatalf("claimed %d of %d queued jobs while only the batch row was locked", len(claimed), workers)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for _, work := range claimed {
+		recordPreparation(t, clients[0], work)
+	}
+	state := snapshot(t, second, "worker-batch")
+	if state.ReservedTokens != cap || state.AvailableTokens != 0 || state.ConfirmedTokens != 0 ||
+		len(state.Attempts) != 1 || countEvents(state, "dispatch_granted") != 0 {
+		t.Fatalf("concurrent claims bypassed admission: %+v", state.Balance)
+	}
+	t.Logf("all %d workers leased distinct jobs under a held batch lock; only one %d-token reservation fit", workers, cap)
+}
 
 func TestDispatchGrantSurvivesLostReplyAndRestart(t *testing.T) {
 	database, _, _ := testDatabase(t)

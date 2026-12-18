@@ -53,7 +53,7 @@ type Completion struct {
 }
 
 const claimable = `
-	(j.state = 'queued' OR (j.state = 'leased' AND j.lease_until <= clock_timestamp()))
+	j.state IN ('queued', 'leased') AND (j.state = 'queued' OR j.lease_until <= clock_timestamp())
 	AND (j.kind <> 'inference' OR EXISTS (
 		SELECT 1 FROM attempts a WHERE (a.batch_id, a.id) = (j.batch_id, j.attempt_id)
 		AND a.dispatch_worker IS NULL AND a.accounting_state = 'reserved'
@@ -66,42 +66,42 @@ func (s *Store) ClaimWork(ctx context.Context, worker, workload, model, backend 
 	}
 	var work *Work
 	err := pgx.BeginTxFunc(ctx, s.db, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		var batchID string
-		var limit int64
-		err := tx.QueryRow(ctx, `
-			SELECT b.id, b.generation_limit FROM batches b
-			WHERE b.state = 'open' AND b.workload = $1 AND b.model = $2 AND b.backend = $3
-			AND EXISTS (SELECT 1 FROM jobs j WHERE j.batch_id = b.id AND `+claimable+`)
-			ORDER BY b.id LIMIT 1 FOR UPDATE OF b SKIP LOCKED`, workload, model, backend).Scan(&batchID, &limit)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
 		var job Work
-		err = tx.QueryRow(ctx, `
-			SELECT j.id, j.lease_generation, j.task_id, j.attempt_id, j.attempt_number, j.kind,
-			       t.input, a.candidate, j.previous_outcome, j.feedback
-			FROM jobs j JOIN tasks t ON (t.batch_id, t.id) = (j.batch_id, j.task_id)
-			LEFT JOIN attempts a ON (a.batch_id, a.id) = (j.batch_id, j.attempt_id)
-			WHERE j.batch_id = $1 AND `+claimable+`
-			ORDER BY CASE j.kind WHEN 'verify' THEN 0 WHEN 'inference' THEN 1 ELSE 2 END, j.id LIMIT 1`,
-			batchID).Scan(&job.JobID, &job.Generation, &job.TaskID, &job.AttemptID, &job.AttemptNumber,
-			&job.Kind, &job.TaskJSON, &job.Candidate, &job.PreviousOutcome, &job.Feedback)
+		// Claiming changes only the lease. Lock the job so a reservation or settlement
+		// on the batch does not make the whole work queue appear empty.
+		err := tx.QueryRow(ctx, `
+			SELECT j.id FROM batches b JOIN jobs j ON j.batch_id = b.id
+			WHERE b.state = 'open' AND b.workload = $1 AND b.model = $2 AND b.backend = $3
+			AND `+claimable+`
+			ORDER BY b.id, CASE j.kind WHEN 'verify' THEN 0 WHEN 'inference' THEN 1 ELSE 2 END, j.id
+			LIMIT 1 FOR UPDATE OF j SKIP LOCKED`, workload, model, backend).Scan(&job.JobID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
-		job.BatchID, job.Worker, job.GenerationLimit = batchID, worker, limit
+		// Recheck in a fresh snapshot after locking. A dispatch may have committed
+		// between the first snapshot and acquiring the job lock.
 		err = tx.QueryRow(ctx, `
-			UPDATE jobs SET state = 'leased', worker_id = $2, lease_generation = lease_generation + 1,
+			UPDATE jobs j SET state = 'leased', worker_id = $2, lease_generation = j.lease_generation + 1,
 			    lease_until = clock_timestamp() + make_interval(secs => $3)
-			WHERE id = $1 RETURNING lease_generation`, job.JobID, worker, float64(leaseSeconds)).Scan(&job.Generation)
+			FROM batches b, tasks t
+			WHERE j.id = $1 AND b.id = j.batch_id AND b.state = 'open'
+			AND (t.batch_id, t.id) = (j.batch_id, j.task_id) AND `+claimable+`
+			RETURNING j.batch_id, j.worker_id, j.lease_generation, j.task_id, j.attempt_id, j.attempt_number,
+			          j.kind, t.input, (SELECT a.candidate FROM attempts a WHERE (a.batch_id, a.id) = (j.batch_id, j.attempt_id)),
+			          j.previous_outcome, j.feedback, b.generation_limit`, job.JobID, worker, float64(leaseSeconds)).Scan(
+			&job.BatchID, &job.Worker, &job.Generation, &job.TaskID, &job.AttemptID, &job.AttemptNumber,
+			&job.Kind, &job.TaskJSON, &job.Candidate, &job.PreviousOutcome, &job.Feedback, &job.GenerationLimit)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
 		work = &job
-		return err
+		return nil
 	})
 	if err != nil {
 		return nil, err
@@ -188,7 +188,7 @@ func (s *Store) withJob(ctx context.Context, lease Lease, operation string, acti
 	}
 	var span trace.Span
 	err := pgx.BeginTxFunc(ctx, s.db, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		// Job identity is immutable. Always acquire the batch lock before touching job state.
+		// Lease consumers lock the batch before the job. Claim transactions lock only jobs.
 		var batchID string
 		if err := tx.QueryRow(ctx, "SELECT batch_id FROM jobs WHERE id = $1", lease.JobID).Scan(&batchID); err != nil {
 			return notFound(err, "job")
@@ -202,7 +202,8 @@ func (s *Store) withJob(ctx context.Context, lease Lease, operation string, acti
 			SELECT j.kind, j.task_id, j.attempt_id, j.state, j.worker_id, j.attempt_number, j.lease_generation,
 			       COALESCE(j.lease_until > clock_timestamp(), false),
 			       COALESCE(t.state = 'active' AND t.current_attempt_id = j.attempt_id, false)
-			FROM jobs j JOIN tasks t ON (t.batch_id, t.id) = (j.batch_id, j.task_id) WHERE j.id = $1`,
+			FROM jobs j JOIN tasks t ON (t.batch_id, t.id) = (j.batch_id, j.task_id)
+			WHERE j.id = $1 FOR UPDATE OF j`,
 			lease.JobID).Scan(&job.kind, &job.taskID, &job.attemptID, &job.state, &job.worker, &job.number,
 			&job.generation, &job.leaseValid, &job.activeAttempt)
 		if err != nil {
