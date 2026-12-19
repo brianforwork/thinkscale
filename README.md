@@ -2,7 +2,27 @@
 
 **thinkscale runs a batch of AI tasks across multiple workers under one shared token budget.** Give it a set of math problems and a token cap. It picks which problems to attempt, checks the answers, and retries when there’s budget left. If a worker crashes, the coordinator remembers which tokens were already spent or reserved so the batch can continue safely.
 
-A Go coordinator uses PostgreSQL for the token ledger and gRPC to assign work to Python workers. The workers can run Qwen through MLX or vLLM. [Architecture and failure model](docs/architecture.md)
+## Architecture
+
+```mermaid
+flowchart LR
+    accTitle: thinkscale architecture with vLLM
+    accDescr: The Python SDK submits batches to the Go coordinator. The coordinator reserves tokens in PostgreSQL. Kubernetes workers claim jobs over gRPC and call vLLM for inference.
+    sdk["Python SDK"]
+
+    subgraph kube [Kubernetes]
+        coordinator["Go coordinator"]
+        ledger[("PostgreSQL<br/>Token ledger")]
+        workers["Python workers"]
+        coordinator -->|Reserve and settle| ledger
+        coordinator <-->|gRPC| workers
+    end
+
+    sdk -->|Submit batch| coordinator
+    workers <-->|Inference and usage| vllm["vLLM"]
+```
+
+The coordinator reserves tokens before a worker can start inference. The worker calls vLLM, then reports usage and results back to the coordinator. [Architecture and failure model](docs/architecture.md)
 
 ## Kubernetes before and after
 
