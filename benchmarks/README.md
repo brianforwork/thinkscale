@@ -16,7 +16,7 @@ The learned model scored 0.171 Brier and 127.1 generated-token mean absolute err
 
 The budgeted MLX prototype uses the same one-slot workload and token cap for two policies. Fixed 768 grants up to 768 generated tokens for every admitted task. The adaptive policy grants 512 tokens for MATH-500 levels 1–3 and prefers 768 for levels 4–5, with a 512-token fallback when the larger reservation would exceed the remaining budget. The dataset supplies the difficulty level at dispatch. Both policies reserve exact input tokens plus the selected limit and charge measured input and output tokens on settlement. Each problem can receive one attempt per policy.
 
-With the [native MLX quickstart](../README.md#quickstart) dependencies and assets installed, provide the Phase 2 plan and both Phase 6 expansion plans from trace collection. The experiment freezes a new 24-problem cohort that excludes all problems listed in those plans and the calibration cohort. Pick a new output directory for each run.
+With the [native MLX setup](../docs/guide.md#run-live-inference-on-apple-silicon) dependencies and assets installed, provide the Phase 2 plan and both Phase 6 expansion plans from trace collection. The experiment freezes a new 24-problem cohort that excludes all problems listed in those plans and the calibration cohort. Pick a new output directory for each run.
 
 ```sh
 HF_HUB_OFFLINE=1 caffeinate -i .venv/bin/python -m experiments.adaptive_limits \
@@ -57,7 +57,7 @@ The evaluation excludes the training IDs and the entire previous evaluation coho
 
 ## Kubernetes load and recovery benchmark
 
-Build and deploy the fixture stack using the [kind instructions](../README.md#deploy-and-observe-on-kind). Use that cluster’s kubeconfig in both commands. The example uses `.go-cache/load-test/kubeconfig`. The fault run uses a disposable cluster and force-deletes a live worker and the coordinator during separate batches.
+Build and deploy the fixture stack using the [kind instructions](../docs/guide.md#deploy-and-observe-on-kind). Use that cluster’s kubeconfig in both commands. The example uses `.go-cache/load-test/kubeconfig`. The fault run uses a disposable cluster and force-deletes a live worker and the coordinator during separate batches.
 
 ```sh
 caffeinate -i .venv/bin/python -m phase8.load sweep \
