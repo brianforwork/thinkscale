@@ -19,6 +19,10 @@ At eight workers, throughput rose **3.46×** and p95 dispatch latency fell **72%
 
 ## Quickstart
 
+![Worker-crash demo showing 400 tokens available after lease expiry and 750 after the late receipt is counted once](docs/media/worker-crash.gif)
+
+*Animated from a verified demo run with the 45-second lease shown in compressed time.*
+
 The quick demo runs two math tasks, then kills a worker mid-attempt to show how the token ledger recovers. In a 1,000-token batch, the available balance holds at **400** when the worker dies. The late usage receipt brings it to **750**. Sending that receipt again leaves the balance at **750**, and a replacement worker verifies another task.
 
 Run it with Go 1.26 or later, Python 3.12, and Docker. The demo uses a fixture backend and takes about a minute after setup, including the 45-second lease expiry.
