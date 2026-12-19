@@ -5,7 +5,7 @@
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TD
     accTitle: thinkscale architecture with vLLM
     accDescr: The Python SDK submits batches to the Go coordinator. The coordinator reserves tokens in PostgreSQL. Kubernetes workers claim jobs over gRPC and call vLLM for inference.
     sdk["Python SDK"]
