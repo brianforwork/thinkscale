@@ -1,12 +1,31 @@
 # thinkscale
 
-thinkscale is a self-hosted runtime for scheduling independently verifiable reasoning tasks under a shared token cap. It uses Go, PostgreSQL, and gRPC for crash-safe execution, and Python workers for Qwen inference and math verification. Its learned scheduler estimates both pass probability and token cost before choosing which task gets the next attempt.
+**thinkscale runs a batch of AI tasks across multiple workers under one shared token budget.** Give it a set of math problems and a token cap. It picks which problems to attempt, checks the answers, and retries when there’s budget left. If a worker crashes, the coordinator remembers which tokens were already spent or reserved so the batch can continue safely.
+
+A Go coordinator uses PostgreSQL for the token ledger and gRPC to assign work to Python workers. The workers can run Qwen through MLX or vLLM. [Architecture and failure model](docs/architecture.md)
+
+## Kubernetes before and after
+
+Adding workers initially made the batch slower. The claim query skipped the entire batch whenever PostgreSQL locked its budget row, so workers went idle even with jobs queued. Moving claims to individual job rows let workers claim available jobs while budget updates continued to use the batch lock.
+
+| Worker pods | Verified tasks/s before | Verified tasks/s after | p95 time to dispatch before | p95 time to dispatch after |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 49.93 | 55.20 | 9.54 s | 8.69 s |
+| 2 | 27.39 | 66.46 | 17.81 s | 6.57 s |
+| 4 | 30.08 | **82.46** | 16.09 s | **5.83 s** |
+| 8 | 21.65 | 74.97 | 22.52 s | 6.32 s |
+
+At eight workers, throughput rose **3.46×** and p95 dispatch latency fell **72%**. Each row shows medians from three 500-task batches on a local kind cluster. The test used a deterministic inference fixture to measure orchestration. Dispatch latency includes time spent in the queue. All **8,000 tasks** in the post-fix load and recovery runs verified within a **132,000-token cap per batch**. [Benchmark method and reproduction steps](benchmarks/README.md#kubernetes-load-and-recovery-benchmark)
 
 ## Quickstart
 
-From a fresh checkout, use Go 1.26 or later, Python 3.12, and Docker. The portable demo works without a GPU or model download.
+The quick demo runs two math tasks, then kills a worker mid-attempt to show how the token ledger recovers. In a 1,000-token batch, the available balance holds at **400** when the worker dies. The late usage receipt brings it to **750**. Sending that receipt again leaves the balance at **750**, and a replacement worker verifies another task.
+
+Run it with Go 1.26 or later, Python 3.12, and Docker. The demo uses a fixture backend and takes about a minute after setup, including the 45-second lease expiry.
 
 ```sh
+git clone https://github.com/brianforwork/thinkscale.git
+cd thinkscale
 python3.12 -m venv .venv
 .venv/bin/python -m pip install -r deploy/worker-requirements.txt
 mkdir -p .go-cache/bin
@@ -22,7 +41,9 @@ export DATABASE_URL="postgres://thinkscale:thinkscale-local@$thinkscale_pg/think
 .venv/bin/python -m demo.run --output runs/release-demo
 ```
 
-The demo reproduces 48 held-out policy runs, reports the frozen success and cost model scores, and runs two verified math tasks through a controllable inference backend. The scheduler admits the shorter task first while reserving its full token bound. The demo then kills a worker after backend acceptance and waits for its 45-second lease to expire. It checks that the lost worker's charge holds the budget, a duplicate late receipt restores tokens only once, and the stale candidate is rejected. Results and logs go to `runs/release-demo`. Choose a new output directory on each run.
+The demo also replays 48 held-out benchmark runs and shows the learned scheduler picking the shorter task first. Results and logs go to `runs/release-demo`. Choose a new output directory on each run. Stop the demo database with `docker stop thinkscale-quickstart` when you’re finished.
+
+### Run live inference on Apple Silicon
 
 To run a live Qwen batch on Apple Silicon, keep the database running and install the native MLX requirements. The first asset download needs network access.
 
@@ -31,6 +52,8 @@ To run a live Qwen batch on Apple Silicon, keep the database running and install
 .venv/bin/python -m calibration.assets
 caffeinate -i .venv/bin/python -m demo.run --mlx --output runs/release-mlx
 ```
+
+### Reproduce the benchmark or run CI checks locally
 
 Run the replay by itself or the same Go and Python tests used in CI. The test role needs permission to create schemas. The Kafka command starts the local broker used by the acknowledgement-crash test.
 
@@ -48,7 +71,7 @@ docker compose -p thinkscale-quickstart -f deploy/phase9/kafka.yaml down --volum
 docker stop thinkscale-quickstart
 ```
 
-See the [architecture and failure model](docs/architecture.md), [benchmark inputs and results](benchmarks/README.md), and [CI workflow](.github/workflows/ci.yml).
+[Benchmark inputs and results](benchmarks/README.md) · [CI workflow](.github/workflows/ci.yml)
 
 ## Run the calibration pilot
 
